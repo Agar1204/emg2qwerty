@@ -202,7 +202,7 @@ class TDSConvCTCModule(pl.LightningModule):
                         num_features=num_features,
                         block_channels=[24,24], #design choice to explain in writeup
                         kernel_width=32, #design choice to explain in writeup
-                        hidden_size=256,
+                        hidden_size=208, #needs to be a multiple of 16. smaller than 256 to keep the number of parameters similar to other encoders
                         num_layers=2,
                         bidirectional=True,
                         dropout=0.1,
@@ -211,12 +211,12 @@ class TDSConvCTCModule(pl.LightningModule):
                     )
         encoder_out = encoder_type.output_size
 
-        # 4. HybridConvGRUEncoder
+        # 5. HybridConvGRUEncoder
         # encoder_type = HybridConvGRUEncoder(
         #                 num_features=num_features,
         #                 block_channels=[24,24], #design choice to explain in writeup
         #                 kernel_width=32, #design choice to explain in writeup
-        #                 hidden_size=256,
+        #                 hidden_size=256, #GRU has fewer parameters than LSTM becuase GRU has less gates
         #                 num_layers=2,
         #                 bidirectional=True,
         #                 dropout=0.1,
