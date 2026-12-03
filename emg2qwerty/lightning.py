@@ -25,6 +25,10 @@ from emg2qwerty.modules import (
     MultiBandRotationInvariantMLP,
     SpectrogramNorm,
     TDSConvEncoder,
+    LSTMEncoder,
+    GRUEncoder,
+    TransformerEncoder,
+    HybridEncoder, 
 )
 from emg2qwerty.transforms import Transform
 
@@ -156,6 +160,30 @@ class TDSConvCTCModule(pl.LightningModule):
 
         num_features = self.NUM_BANDS * mlp_features[-1]
 
+        # Ana change: Encoder type selection:
+        # 1. TDSConvEncoder (baseline)
+        # encoder_type = TDSConvEncoder(
+        #                 num_features=num_features,
+        #                 block_channels=block_channels,
+        #                 kernel_width=kernel_width,
+        #             )
+
+        # encoder_out = num_features 
+
+        # 2. LSTMEncoder
+        encoder_type = LSTMEncoder(
+                        num_features=num_features,
+                        hidden_size=256,
+                        num_layers=3,
+                        bidirectional=True,
+                        dropout=0.1,
+                        chunk_size=500,
+                        chunk_context_size=125
+                    )
+
+        encoder_out = encoder_type.output_size
+        
+
         # Model
         # inputs: (T, N, bands=2, electrode_channels=16, freq)
         self.model = nn.Sequential(
@@ -169,13 +197,9 @@ class TDSConvCTCModule(pl.LightningModule):
             ),
             # (T, N, num_features)
             nn.Flatten(start_dim=2),
-            TDSConvEncoder(
-                num_features=num_features,
-                block_channels=block_channels,
-                kernel_width=kernel_width,
-            ),
+            encoder_type, #Ana change: select the encoder type above
             # (T, N, num_classes)
-            nn.Linear(num_features, charset().num_classes),
+            nn.Linear(encoder_out, charset().num_classes), #Ana change: instead of num_features use encoder_out because the output varies based on the encoder type
             nn.LogSoftmax(dim=-1),
         )
 
@@ -269,3 +293,4 @@ class TDSConvCTCModule(pl.LightningModule):
             optimizer_config=self.hparams.optimizer,
             lr_scheduler_config=self.hparams.lr_scheduler,
         )
+
