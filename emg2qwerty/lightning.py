@@ -28,7 +28,8 @@ from emg2qwerty.modules import (
     LSTMEncoder,
     GRUEncoder,
     TransformerEncoder,
-    HybridEncoder, 
+    HybridConvLSTMEncoder,
+    HybridConvGRUEncoder
 )
 from emg2qwerty.transforms import Transform
 
@@ -184,18 +185,45 @@ class TDSConvCTCModule(pl.LightningModule):
         # encoder_out = encoder_type.output_size
 
         # 3. GRUEncoder
-        encoder_type = GRUEncoder(
+        # encoder_type = GRUEncoder(
+        #                 num_features=num_features,
+        #                 hidden_size=304, # needs to be a multiple of 16 and larger than 256 to match the number of parameters in LSTM
+        #                 num_layers=3,
+        #                 bidirectional=True,
+        #                 dropout=0.1,
+        #                 chunk_size=500,
+        #                 chunk_context_size=125
+        #             )
+
+        # encoder_out = encoder_type.output_size
+        
+        # 4. HybridConvLSTMEncoder
+        encoder_type = HybridConvLSTMEncoder(
                         num_features=num_features,
-                        hidden_size=304, # needs to be a multiple of 16 and larger than 256 to match the number of parameters in LSTM
-                        num_layers=3,
+                        block_channels=[24,24], #design choice to explain in writeup
+                        kernel_width=32, #design choice to explain in writeup
+                        hidden_size=256,
+                        num_layers=2,
                         bidirectional=True,
                         dropout=0.1,
                         chunk_size=500,
                         chunk_context_size=125
                     )
-
         encoder_out = encoder_type.output_size
-        
+
+        # 4. HybridConvGRUEncoder
+        # encoder_type = HybridConvGRUEncoder(
+        #                 num_features=num_features,
+        #                 block_channels=[24,24], #design choice to explain in writeup
+        #                 kernel_width=32, #design choice to explain in writeup
+        #                 hidden_size=256,
+        #                 num_layers=2,
+        #                 bidirectional=True,
+        #                 dropout=0.1,
+        #                 chunk_size=500,
+        #                 chunk_context_size=125
+        #             )
+        # encoder_out = encoder_type.output_size
 
         # Model
         # inputs: (T, N, bands=2, electrode_channels=16, freq)
