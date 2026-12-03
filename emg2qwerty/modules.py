@@ -294,7 +294,7 @@ def chunk_use(
     if T <= chunk_size:
         return fxn(inputs)
     step_size = chunk_size - 2 * chunk_context_size
-    assert step_size > 0
+    assert step_size > 0 #error if step_size is not positive
     chunks_out = []
 
     for frame_start in range(0, T, step_size):
@@ -308,19 +308,18 @@ def chunk_use(
     return torch.cat(chunks_out, dim=0)
 
 
-
 # Create a base RNN class for LSTM and GRU to inherit from
 class RNNEncoder(nn.Module):
 
     def __init__(self,
         cell_type: str,
         num_features: int,
-        hidden_size: int = 256,
+        hidden_size: int = 256, #design choice to explain in writeup
         num_layers: int = 2,
         bidirectional: bool = True,
         dropout: float = 0.1,
-        chunk_size: int | None = None,
-        chunk_context_size: int = 125
+        chunk_size: int | None = None, #design choice to explain in writeup
+        chunk_context_size: int = 125 #design choice to explain in writeup
         ) -> None:
 
         super().__init__()
@@ -355,7 +354,6 @@ class RNNEncoder(nn.Module):
             return chunk_use(self.run, inputs, self.chunk_size, self.chunk_context_size)
         return self.run(inputs)
             
-
                    
 class LSTMEncoder(RNNEncoder):
 
