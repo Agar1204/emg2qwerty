@@ -171,9 +171,22 @@ class TDSConvCTCModule(pl.LightningModule):
         # encoder_out = num_features 
 
         # 2. LSTMEncoder
-        encoder_type = LSTMEncoder(
+        # encoder_type = LSTMEncoder(
+        #                 num_features=num_features,
+        #                 hidden_size=256,
+        #                 num_layers=3,
+        #                 bidirectional=True,
+        #                 dropout=0.1,
+        #                 chunk_size=500,
+        #                 chunk_context_size=125
+        #             )
+
+        # encoder_out = encoder_type.output_size
+
+        # 3. GRUEncoder
+        encoder_type = GRUEncoder(
                         num_features=num_features,
-                        hidden_size=256,
+                        hidden_size=304, # needs to be a multiple of 16 and larger than 256 to match the number of parameters in LSTM
                         num_layers=3,
                         bidirectional=True,
                         dropout=0.1,
