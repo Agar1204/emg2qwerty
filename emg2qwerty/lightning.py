@@ -169,7 +169,7 @@ class TDSConvCTCModule(pl.LightningModule):
                         kernel_width=kernel_width,
                     )
 
-        # encoder_out = num_features 
+        encoder_out = num_features 
 
         # 2. LSTMEncoder
         # encoder_type = LSTMEncoder(
