@@ -155,6 +155,76 @@ class TemporalAlignmentJitter:
 
 
 @dataclass
+class ChannelAblation:
+    """Zeroes out (ablates) electrode channels not in ``keep_channels``.
+
+    Operates on the raw EMG tensor of shape (T, 2, 16) -- i.e. after
+    ``ToTensor`` and before ``LogSpectrogram`` -- and preserves the input
+    shape so downstream modules (e.g. ``TDSConvCTCModule`` with
+    ``in_features=528``) work unchanged: dropped channels become a constant
+    zero signal (a constant ``log10(1e-6)`` after ``LogSpectrogram``)
+    instead of being removed.
+
+    Ordering vs ``RandomBandRotation``: this transform must run *after*
+    any channel-roll augmentation. If it ran before ``RandomBandRotation``,
+    the roll would shift kept channels into masked indices (and zeros into
+    kept indices), so the masked indices would no longer be zero. Placed
+    after rotation, the indices in ``keep_channels`` are exactly the ones
+    that survive. Note, however, that rotation *before* ablation can roll
+    a neighbouring (nominally dropped) channel into a kept index; for a
+    strict physical-electrode ablation, disable ``RandomBandRotation``
+    for ablated runs (e.g. ``band_rotation.transform.offsets=[0]``).
+
+    Args:
+        keep_channels (list or None): Electrode channel indices (along the
+            last axis) to keep. All other channels are set to 0.0. If
+            ``None``, all channels are kept and this is a no-op.
+            (default: ``None``)
+        channel_dim (int): The electrode channel dimension. (default: -1)
+    """
+
+    keep_channels: Sequence[int] | None = None
+    channel_dim: int = -1
+
+    def __post_init__(self) -> None:
+        if self.keep_channels is None:
+            return
+        keep = tuple(int(channel) for channel in self.keep_channels)
+        if len(keep) == 0:
+            raise ValueError("keep_channels must be non-empty or None")
+        if len(set(keep)) != len(keep):
+            raise ValueError(f"keep_channels has duplicates: {keep}")
+        if any(channel < 0 for channel in keep):
+            raise ValueError(f"keep_channels must be >= 0, got: {keep}")
+        # Normalise (e.g. Hydra ListConfig / list) to a plain tuple.
+        self.keep_channels = keep
+
+    def __call__(self, tensor: torch.Tensor) -> torch.Tensor:
+        if self.keep_channels is None:
+            return tensor
+
+        channel_dim = self.channel_dim
+        if channel_dim < 0:
+            channel_dim += tensor.ndim
+        num_channels = tensor.shape[channel_dim]
+        if max(self.keep_channels) >= num_channels:
+            raise ValueError(
+                f"keep_channels {self.keep_channels} out of range for "
+                f"tensor with {num_channels} channels on dim "
+                f"{self.channel_dim}"
+            )
+
+        mask = torch.zeros(
+            num_channels, dtype=tensor.dtype, device=tensor.device
+        )
+        mask[list(self.keep_channels)] = 1.0
+        mask_shape = [1] * tensor.ndim
+        mask_shape[channel_dim] = num_channels
+        # Multiplication (not in-place) so the caller's tensor is untouched.
+        return tensor * mask.reshape(mask_shape)
+
+
+@dataclass
 class LogSpectrogram:
     """Creates log10-scaled spectrogram from an EMG signal. In the case of
     multi-channeled signal, the channels are treated independently.
