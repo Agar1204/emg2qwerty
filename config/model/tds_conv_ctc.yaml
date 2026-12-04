@@ -13,4 +13,4 @@ datamodule:
   # [1800, 200] padding for baseline (900ms past context, 100ms future context)
   # [0, 0] padding for LSTM, GRU, and Transformer
   # [900, 100] padding for both hybrid encoders (TDSConv + LSTM/GRU)
-  padding: [900, 100] 
+  padding: [0, 0] 
