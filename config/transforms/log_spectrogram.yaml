@@ -13,6 +13,12 @@ temporal_jitter:
   _target_: emg2qwerty.transforms.TemporalAlignmentJitter
   max_offset: 120  # Max 60ms jitter for 2kHz EMG
 
+downsample:
+  _target_: emg2qwerty.transforms.EMGDownsample
+  factor: 1 #Factor to downsample by. 2 = 1kHz EMG 
+  method: filtered #filtered/subsample. Subsample subsamples the data. 
+  #Filtered tries to prevent anti aliasing by performing a low pass filter. 
+
 logspec:
   _target_: emg2qwerty.transforms.LogSpectrogram
   n_fft: 64
@@ -28,13 +34,15 @@ specaug:
 transforms:
   train:
     - ${to_tensor}
-    - ${band_rotation}
     - ${temporal_jitter}
+    - ${downsample}
+    - ${band_rotation}
     - ${logspec}
     - ${specaug}
 
   val:
     - ${to_tensor}
+    - ${downsample}
     - ${logspec}
 
   test: ${transforms.val}

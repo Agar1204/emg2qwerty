@@ -153,6 +153,36 @@ class TemporalAlignmentJitter:
 
         return torch.stack([left, right], dim=self.stack_dim)
 
+@dataclass
+class EMGDownsample:
+    factor: int = 1
+    method: str = "filtered"
+
+    def __post_init__(self):
+        assert self.factor >= 1
+        assert self.method in ["filtered", "subsample"]
+
+    def __call__(self, tensor: torch.Tensor) -> torch.Tensor:
+        if self.factor == 1:
+            return tensor
+
+        if self.method == "subsample":
+            return tensor[::self.factor]
+
+        # Input shape: (T, ..., C)
+        # Move time to the final dimension for torchaudio.
+        x = tensor.movedim(0, -1)
+
+        resampler = (
+            torchaudio.transforms.Resample(  #torchaudio.functional.resample(
+                #x,
+                orig_freq=2000,
+                new_freq=2000 // self.factor,
+            )
+        )
+        
+        x = resampler(x)
+        return x.movedim(-1, 0) 
 
 @dataclass
 class LogSpectrogram:
