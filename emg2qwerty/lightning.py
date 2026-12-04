@@ -172,22 +172,9 @@ class TDSConvCTCModule(pl.LightningModule):
         # encoder_out = num_features 
 
         # 2. LSTMEncoder
-        # encoder_type = LSTMEncoder(
-        #                 num_features=num_features,
-        #                 hidden_size=256,
-        #                 num_layers=3,
-        #                 bidirectional=True,
-        #                 dropout=0.1,
-        #                 chunk_size=500,
-        #                 chunk_context_size=125
-        #             )
-
-        # encoder_out = encoder_type.output_size
-
-        # 3. GRUEncoder
-        encoder_type = GRUEncoder(
+        encoder_type = LSTMEncoder(
                         num_features=num_features,
-                        hidden_size=288, # needs to be a multiple of 16 and larger than 256 to match the number of parameters in LSTM
+                        hidden_size=240, #to match the number of parameters in TDSConvEncoder
                         num_layers=3,
                         bidirectional=True,
                         dropout=0.1,
@@ -196,6 +183,19 @@ class TDSConvCTCModule(pl.LightningModule):
                     )
 
         encoder_out = encoder_type.output_size
+
+        # # 3. GRUEncoder
+        # encoder_type = GRUEncoder(
+        #                 num_features=num_features,
+        #                 hidden_size=288, # needs to be a multiple of 16 and larger than 256 to match the number of parameters in LSTM
+        #                 num_layers=3,
+        #                 bidirectional=True,
+        #                 dropout=0.1,
+        #                 chunk_size=500,
+        #                 chunk_context_size=125
+        #             )
+
+        # encoder_out = encoder_type.output_size
         
         # 4. HybridConvLSTMEncoder
         # encoder_type = HybridConvLSTMEncoder(
@@ -216,7 +216,7 @@ class TDSConvCTCModule(pl.LightningModule):
         #                 num_features=num_features,
         #                 block_channels=[24,24], #design choice to explain in writeup
         #                 kernel_width=32, #design choice to explain in writeup
-        #                 hidden_size=256, #GRU has fewer parameters than LSTM becuase GRU has less gates
+        #                 hidden_size=256, #GRU has fewer parameters than LSTM becuase GRU has less gates (change from 256 to 240)
         #                 num_layers=2,
         #                 bidirectional=True,
         #                 dropout=0.1,
