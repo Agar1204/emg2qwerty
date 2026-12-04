@@ -195,7 +195,7 @@ class TDSConvCTCModule(pl.LightningModule):
                         chunk_context_size=125
                     )
 
-        # encoder_out = encoder_type.output_size
+        encoder_out = encoder_type.output_size
         
         # 4. HybridConvLSTMEncoder
         # encoder_type = HybridConvLSTMEncoder(
