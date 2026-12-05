@@ -225,6 +225,58 @@ class ChannelAblation:
 
 
 @dataclass
+class RandomChannelDropout:
+    """Stochastic electrode dropout for spatial regularization.
+
+    Operates on the raw EMG tensor of shape (T, 2, 16) -- i.e. after
+    ``ToTensor`` / ``ChannelAblation`` and before ``LogSpectrogram`` --
+    and preserves the input shape. Each electrode index along
+    ``channel_dim`` is zeroed independently with probability ``p``
+    (same mask applied to both wrist bands). No inverted-dropout
+    rescaling is applied, so dropped channels match the zero-mask
+    semantics of ``ChannelAblation``.
+
+    Wire this into the *train* transform pipeline only. Val/test should
+    omit it so evaluation sees a deterministic channel set. Default
+    ``p=0`` is a no-op so Part C ablation sweeps are unaffected unless
+    you override e.g. ``random_channel_dropout.p=0.1``.
+
+    Args:
+        p (float): Per-channel drop probability in ``[0, 1)``.
+            (default: ``0.0``, no-op)
+        channel_dim (int): The electrode channel dimension. (default: -1)
+    """
+
+    p: float = 0.0
+    channel_dim: int = -1
+
+    def __post_init__(self) -> None:
+        if not (0.0 <= float(self.p) < 1.0):
+            raise ValueError(f"p must be in [0, 1), got: {self.p}")
+        self.p = float(self.p)
+
+    def __call__(self, tensor: torch.Tensor) -> torch.Tensor:
+        if self.p <= 0.0:
+            return tensor
+
+        channel_dim = self.channel_dim
+        if channel_dim < 0:
+            channel_dim += tensor.ndim
+        num_channels = tensor.shape[channel_dim]
+
+        # One Bernoulli decision per electrode index, shared across bands.
+        keep = torch.rand(num_channels, device=tensor.device) >= self.p
+        if not bool(keep.any()):
+            # Avoid wiping the entire input on an unlucky draw.
+            keep[int(torch.randint(num_channels, (1,)).item())] = True
+
+        mask_shape = [1] * tensor.ndim
+        mask_shape[channel_dim] = num_channels
+        mask = keep.to(dtype=tensor.dtype).reshape(mask_shape)
+        return tensor * mask
+
+
+@dataclass
 class LogSpectrogram:
     """Creates log10-scaled spectrogram from an EMG signal. In the case of
     multi-channeled signal, the channels are treated independently.
