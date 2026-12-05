@@ -163,13 +163,13 @@ class TDSConvCTCModule(pl.LightningModule):
 
         # Ana change: Encoder type selection:
         # 1. TDSConvEncoder (baseline)
-        encoder_type = TDSConvEncoder(
-                        num_features=num_features,
-                        block_channels=block_channels,
-                        kernel_width=kernel_width,
-                    )
+        #encoder_type = TDSConvEncoder(
+        #                num_features=num_features,
+        #                block_channels=block_channels,
+        #                kernel_width=kernel_width,
+        #            )
 
-        encoder_out = num_features 
+        #encoder_out = num_features 
 
         # 2. LSTMEncoder
         # encoder_type = LSTMEncoder(
@@ -183,11 +183,11 @@ class TDSConvCTCModule(pl.LightningModule):
         #             )
 
         # encoder_out = encoder_type.output_size
-        """
+        
         # 3. GRUEncoder
         encoder_type = GRUEncoder(
                         num_features=num_features,
-                        hidden_size=304, # needs to be a multiple of 16 and larger than 256 to match the number of parameters in LSTM
+                        hidden_size=288, # needs to be a multiple of 16 and larger than 256 to match the number of parameters in LSTM
                         num_layers=3,
                         bidirectional=True,
                         dropout=0.1,
@@ -196,7 +196,7 @@ class TDSConvCTCModule(pl.LightningModule):
                     )
 
         encoder_out = encoder_type.output_size
-        """
+        
         """
         # 4. HybridConvLSTMEncoder
         encoder_type = HybridConvLSTMEncoder(

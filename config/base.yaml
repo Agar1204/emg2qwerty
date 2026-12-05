@@ -11,8 +11,8 @@ defaults:
 seed: 1501
 batch_size: 32
 num_workers: 4  # Number of workers for dataloading
-train: False  # Whether to train or only run validation and test
-checkpoint: /home/frickerl/baseline/emg2qwerty/logs/2026-12-04/02-33-36/checkpoints/epoch=38-step=4680.ckpt  # Optional path to checkpoint file
+train: True  # Whether to train or only run validation and test
+checkpoint: null  # Optional path to checkpoint file
 monitor_metric: val/CER
 monitor_mode: min
 
@@ -20,7 +20,7 @@ trainer:
   accelerator: gpu
   devices: 1
   num_nodes: 1
-  max_epochs: 40
+  max_epochs: 130
   default_root_dir: ${hydra:runtime.output_dir}
 
 callbacks:
