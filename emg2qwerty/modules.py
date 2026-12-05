@@ -7,7 +7,10 @@
 from collections.abc import Sequence
 
 import torch
+import math
+from collections.abc import Sequence, Callable
 from torch import nn
+
 
 
 class SpectrogramNorm(nn.Module):
@@ -278,3 +281,152 @@ class TDSConvEncoder(nn.Module):
 
     def forward(self, inputs: torch.Tensor) -> torch.Tensor:
         return self.tds_conv_blocks(inputs)  # (T, N, num_features)
+
+# Function to use in for LSTM, GRU, and Transformer architectures we use chunks for faster evaluation and less memory usage
+def chunk_use(
+        fxn: Callable[[torch.Tensor], torch.Tensor],
+        inputs: torch.Tensor,
+        chunk_size: int,
+        chunk_context_size: int,
+)-> torch.Tensor:
+    
+    T = inputs.shape[0]
+    if T <= chunk_size:
+        return fxn(inputs)
+    step_size = chunk_size - 2 * chunk_context_size
+    assert step_size > 0 #error if step_size is not positive
+    chunks_out = []
+
+    for frame_start in range(0, T, step_size):
+        frame_end = min(frame_start + step_size, T) #frame_end is the end of the chunk
+        context_start = max(0, frame_start - chunk_context_size) #context_start is the start of the chunk with context
+        context_end = min(T, frame_end + chunk_context_size) #context_end is the end of the chunk with context
+        chunk = inputs[context_start:context_end]
+        chunk_out = fxn(chunk)
+        offset = frame_start - context_start
+        chunks_out.append(chunk_out[offset:offset + (frame_end - frame_start)]) #keep only chunk with no context
+    return torch.cat(chunks_out, dim=0)
+
+
+# Create a base RNN class for LSTM and GRU to inherit from
+class RNNEncoder(nn.Module):
+
+    def __init__(self,
+        cell_type: str,
+        num_features: int,
+        hidden_size: int = 256, #design choice to explain in writeup
+        num_layers: int = 2,
+        bidirectional: bool = True,
+        dropout: float = 0.1,
+        chunk_size: int | None = None, #design choice to explain in writeup
+        chunk_context_size: int = 125 #design choice to explain in writeup
+        ) -> None:
+
+        super().__init__()
+        rnn_cls = None #decide which RNN class to use based on cell_type
+        if cell_type == "lstm":
+            rnn_cls = nn.LSTM
+        elif cell_type == "gru":
+            rnn_cls = nn.GRU
+        else:
+            raise ValueError(f"Incorrect RNN: {cell_type}")
+
+        self.input_norm = nn.LayerNorm(num_features)    
+        self.rnn = rnn_cls(
+            input_size=num_features,
+            hidden_size=hidden_size,
+            num_layers=num_layers,
+            bidirectional=bidirectional,
+            dropout=dropout if num_layers > 1 else 0.0,
+        )
+
+        self.dropout = nn.Dropout(dropout)
+        self.output_size = hidden_size * (2 if bidirectional else 1) 
+        self.chunk_size = chunk_size
+        self.chunk_context_size = chunk_context_size
+
+    def run(self, inputs: torch.Tensor) -> torch.Tensor:
+        outputs, _ = self.rnn(self.input_norm(inputs)) # input goes through layer norm before RNN
+        return self.dropout(outputs)
+
+    def forward(self, inputs: torch.Tensor) -> torch.Tensor:
+        if self.chunk_size is not None and not self.training:
+            return chunk_use(self.run, inputs, self.chunk_size, self.chunk_context_size)
+        return self.run(inputs)
+            
+
+# LSTM encoder that inherits from RNNEncoder                   
+class LSTMEncoder(RNNEncoder):
+
+    def __init__(self,
+        num_features: int,
+        **kwargs
+        ) -> None:
+        super().__init__(cell_type="lstm", num_features=num_features, **kwargs)
+        
+
+# GRU encoder that inherits from RNNEncoder   
+class GRUEncoder(RNNEncoder):
+
+    def __init__(self, 
+        num_features: int,
+        **kwargs
+        ) -> None:
+        super().__init__(cell_type="gru", num_features=num_features, **kwargs)
+
+
+# Hybrid encoder TDSConvEncoder + RNNEncoder (LSTM)
+class HybridConvLSTMEncoder(nn.Module):
+
+    def __init__(self,
+        num_features: int,
+        block_channels: Sequence[int] = (24, 24), #half of the number of channels in TDSConvEncoder
+        kernel_width: int = 32,
+        hidden_size: int = 256, #design choice to explain in writeup
+        num_layers: int = 2,
+        bidirectional: bool = True,
+        dropout: float = 0.1,
+        chunk_size: int | None = None, #design choice to explain in writeup
+        chunk_context_size: int = 125 #design choice to explain in writeup
+    ) -> None:
+        super().__init__()
+        self.cnn = TDSConvEncoder(num_features=num_features, block_channels=block_channels, kernel_width=kernel_width)
+        self.rnn = RNNEncoder(cell_type="lstm", num_features=num_features, hidden_size=hidden_size, num_layers=num_layers, bidirectional=bidirectional, dropout=dropout, chunk_size=chunk_size, chunk_context_size=chunk_context_size)
+        self.output_size = self.rnn.output_size
+        
+
+    def forward(self, inputs: torch.Tensor) -> torch.Tensor:
+        return self.rnn(self.cnn(inputs))
+
+
+# Hybrid encoder TDSConvEncoder + RNNEncoder (GRU)
+class HybridConvGRUEncoder(nn.Module):
+
+    def __init__(self,
+        num_features: int,
+        block_channels: Sequence[int] = (24, 24), #half of the number of channels in TDSConvEncoder
+        kernel_width: int = 32,
+        hidden_size: int = 256, #design choice to explain in writeup
+        num_layers: int = 2,
+        bidirectional: bool = True,
+        dropout: float = 0.1,
+        chunk_size: int | None = None, #design choice to explain in writeup
+        chunk_context_size: int = 125 #design choice to explain in writeup
+    ) -> None:
+        super().__init__()
+        self.cnn = TDSConvEncoder(num_features=num_features, block_channels=block_channels, kernel_width=kernel_width)
+        self.rnn = RNNEncoder(cell_type="gru", num_features=num_features, hidden_size=hidden_size, num_layers=num_layers, bidirectional=bidirectional, dropout=dropout, chunk_size=chunk_size, chunk_context_size=chunk_context_size)
+        self.output_size = self.rnn.output_size
+        
+
+    def forward(self, inputs: torch.Tensor) -> torch.Tensor:
+        return self.rnn(self.cnn(inputs))
+
+
+class TransformerEncoder(nn.Module):
+
+    def __init__(self, num_features: int) -> None:
+        pass
+
+    def forward(self, inputs: torch.Tensor) -> torch.Tensor:
+        pass
