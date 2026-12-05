@@ -184,32 +184,32 @@ class TDSConvCTCModule(pl.LightningModule):
 
         # encoder_out = encoder_type.output_size
 
-        # # 3. GRUEncoder
-        # encoder_type = GRUEncoder(
-        #                 num_features=num_features,
-        #                 hidden_size=288, # needs to be a multiple of 16 and larger than 256 to match the number of parameters in LSTM
-        #                 num_layers=3,
-        #                 bidirectional=True,
-        #                 dropout=0.1,
-        #                 chunk_size=500,
-        #                 chunk_context_size=125
-        #             )
-
-        # encoder_out = encoder_type.output_size
-        
-        # 4. HybridConvLSTMEncoder
-        encoder_type = HybridConvLSTMEncoder(
+        # 3. GRUEncoder
+        encoder_type = GRUEncoder(
                         num_features=num_features,
-                        block_channels=[24,24], #design choice to explain in writeup
-                        kernel_width=32, #design choice to explain in writeup
-                        hidden_size=192, #needs to be a multiple of 16. smaller than 256 to keep the number of parameters similar to other encoders (208 to 192)
-                        num_layers=2,
+                        hidden_size=288, # needs to be a multiple of 16 and larger than 256 to match the number of parameters in LSTM
+                        num_layers=3,
                         bidirectional=True,
                         dropout=0.1,
                         chunk_size=500,
                         chunk_context_size=125
                     )
+
         encoder_out = encoder_type.output_size
+        
+        # # 4. HybridConvLSTMEncoder
+        # encoder_type = HybridConvLSTMEncoder(
+        #                 num_features=num_features,
+        #                 block_channels=[24,24], #design choice to explain in writeup
+        #                 kernel_width=32, #design choice to explain in writeup
+        #                 hidden_size=192, #needs to be a multiple of 16. smaller than 256 to keep the number of parameters similar to other encoders (208 to 192)
+        #                 num_layers=2,
+        #                 bidirectional=True,
+        #                 dropout=0.1,
+        #                 chunk_size=500,
+        #                 chunk_context_size=125
+        #             )
+        # encoder_out = encoder_type.output_size
 
         # 5. HybridConvGRUEncoder
         # encoder_type = HybridConvGRUEncoder(
