@@ -127,7 +127,7 @@ run_ablation() {
         user=single_user \
         trainer.accelerator=gpu \
         trainer.devices=1 \
-        trainer.max_epochs=40 \
+        trainer.max_epochs="$MAX_EPOCHS" \
         channel_ablation.keep_channels="$keep_channels" \
         random_channel_dropout.p=0.0 \
         ${ROTATION_ARGS[@]+"${ROTATION_ARGS[@]}"} \
