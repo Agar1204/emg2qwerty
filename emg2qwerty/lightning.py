@@ -162,18 +162,17 @@ class TDSConvCTCModule(pl.LightningModule):
         num_features = self.NUM_BANDS * mlp_features[-1]
 
         # Ana change: Encoder type selection.
-        # Part C TDS ablation: TDSConvEncoder active (with datamodule
-        # padding [1800, 200] in config/model/tds_conv_ctc.yaml).
-        # To switch back to GRU: comment TDS block, uncomment GRU block,
-        # and set padding: [0, 0] in tds_conv_ctc.yaml.
-        # 1. TDSConvEncoder (baseline)
-        encoder_type = TDSConvEncoder(
-                        num_features=num_features,
-                        block_channels=block_channels,
-                        kernel_width=kernel_width,
-                    )
-
-        encoder_out = num_features
+        # Part C GRU ablation: GRUEncoder active (with datamodule
+        # padding [0, 0] in config/model/tds_conv_ctc.yaml).
+        # To switch back to TDS: comment the GRU block, uncomment the
+        # TDS block, and set padding: [1800, 200] in tds_conv_ctc.yaml.
+        # 1. TDSConvEncoder (baseline; use padding [1800, 200])
+        # encoder_type = TDSConvEncoder(
+        #                 num_features=num_features,
+        #                 block_channels=block_channels,
+        #                 kernel_width=kernel_width,
+        #             )
+        # encoder_out = num_features
 
         # 2. LSTMEncoder
         # encoder_type = LSTMEncoder(
@@ -187,17 +186,17 @@ class TDSConvCTCModule(pl.LightningModule):
         #             )
         # encoder_out = encoder_type.output_size
 
-        # 3. GRUEncoder (Part A best recurrent; use padding [0, 0])
-        # encoder_type = GRUEncoder(
-        #                 num_features=num_features,
-        #                 hidden_size=288, # needs to be a multiple of 16 and larger than 256 to match the number of parameters in LSTM
-        #                 num_layers=3,
-        #                 bidirectional=True,
-        #                 dropout=0.1,
-        #                 chunk_size=500,
-        #                 chunk_context_size=125
-        #             )
-        # encoder_out = encoder_type.output_size
+        # 3. GRUEncoder (Part A best recurrent; Part C GRU ablation)
+        encoder_type = GRUEncoder(
+                        num_features=num_features,
+                        hidden_size=288, # needs to be a multiple of 16 and larger than 256 to match the number of parameters in LSTM
+                        num_layers=3,
+                        bidirectional=True,
+                        dropout=0.1,
+                        chunk_size=500,
+                        chunk_context_size=125
+                    )
+        encoder_out = encoder_type.output_size
 
         # # 4. HybridConvLSTMEncoder
         # encoder_type = HybridConvLSTMEncoder(
