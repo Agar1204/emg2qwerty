@@ -97,9 +97,14 @@ def main(config: DictConfig):
     )
 
     if config.train:
-        # Check if a past checkpoint exists to resume training from
-        checkpoint_dir = Path.cwd().joinpath("checkpoints")
-        resume_from_checkpoint = utils.get_last_checkpoint(checkpoint_dir)
+        # Checkpoint path supplied through Hydra, if provided
+        resume_from_checkpoint = config.get("resume_from_checkpoint", None)
+
+        # Otherwise, try the default checkpoint directory
+        if resume_from_checkpoint is None:
+            checkpoint_dir = Path.cwd().joinpath("checkpoints")
+            resume_from_checkpoint = utils.get_last_checkpoint(checkpoint_dir)
+
         if resume_from_checkpoint is not None:
             log.info(f"Resuming training from checkpoint {resume_from_checkpoint}")
 
