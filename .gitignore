@@ -50,7 +50,6 @@ lightning_logs/
 data
 bids_data
 *.tar.gz
-models
 
 # LM
 wikitext-103-raw*
