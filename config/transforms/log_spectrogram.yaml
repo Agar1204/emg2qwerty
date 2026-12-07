@@ -15,14 +15,14 @@ temporal_jitter:
 
 downsample:
   _target_: emg2qwerty.transforms.EMGDownsample
-  factor: 1 #Factor to downsample by. 2 = 1kHz EMG 
-  method: filtered #filtered/subsample. Subsample subsamples the data. 
+  factor: 2 #Factor to downsample by. 2 = 1kHz EMG 
+  method: subsample #filtered/subsample. Subsample subsamples the data. 
   #Filtered tries to prevent anti aliasing by performing a low pass filter. 
 
 logspec:
   _target_: emg2qwerty.transforms.LogSpectrogram
-  n_fft: 64
-  hop_length: 16  # Downsamples from 2kHz to 125Hz
+  n_fft: 32
+  hop_length: 8  # Downsamples from 2kHz to 125Hz
 
 specaug:
   _target_: emg2qwerty.transforms.SpecAugment

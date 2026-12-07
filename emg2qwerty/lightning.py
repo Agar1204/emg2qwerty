@@ -161,15 +161,17 @@ class TDSConvCTCModule(pl.LightningModule):
 
         num_features = self.NUM_BANDS * mlp_features[-1]
 
+        """
         # Ana change: Encoder type selection:
         # 1. TDSConvEncoder (baseline)
-        #encoder_type = TDSConvEncoder(
-        #                num_features=num_features,
-        #                block_channels=block_channels,
-        #                kernel_width=kernel_width,
-        #            )
+        encoder_type = TDSConvEncoder(
+                        num_features=num_features,
+                        block_channels=block_channels,
+                        kernel_width=kernel_width,
+                    )
 
-        #encoder_out = num_features 
+        encoder_out = num_features
+        """
 
         # 2. LSTMEncoder
         # encoder_type = LSTMEncoder(
