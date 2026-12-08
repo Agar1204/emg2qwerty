@@ -162,21 +162,29 @@ class TDSConvCTCModule(pl.LightningModule):
 
         num_features = self.NUM_BANDS * mlp_features[-1]
 
-        
-        # Ana change: Encoder type selection:
-        
+        # Ana change: Encoder type selection.
+        # Part C GRU ablation: GRUEncoder active (with datamodule
+        # padding [0, 0] in config/model/tds_conv_ctc.yaml).
+        # To switch back to TDS: comment the GRU block, uncomment the
+        # TDS block, and set padding: [1800, 200] in tds_conv_ctc.yaml.
+        # 1. TDSConvEncoder (baseline; use padding [1800, 200])
+        # encoder_type = TDSConvEncoder(
+        #                 num_features=num_features,
+        #                 block_channels=block_channels,
+        #                 kernel_width=kernel_width,
+        #             )
+        # encoder_out = num_features
 
         # 2. LSTMEncoder
         # encoder_type = LSTMEncoder(
         #                 num_features=num_features,
-        #                 hidden_size=256,
+        #                 hidden_size=240, #to match the number of parameters in TDSConvEncoder
         #                 num_layers=3,
         #                 bidirectional=True,
         #                 dropout=0.1,
         #                 chunk_size=500,
         #                 chunk_context_size=125
         #             )
-
         # encoder_out = encoder_type.output_size
         
         # "tds" = baseline, "gru" = GRU (set in the model config)
@@ -222,7 +230,7 @@ class TDSConvCTCModule(pl.LightningModule):
         #                 num_features=num_features,
         #                 block_channels=[24,24], #design choice to explain in writeup
         #                 kernel_width=32, #design choice to explain in writeup
-        #                 hidden_size=256, #GRU has fewer parameters than LSTM becuase GRU has less gates
+        #                 hidden_size=240, #GRU has fewer parameters than LSTM becuase GRU has less gates (change from 256 to 240)
         #                 num_layers=2,
         #                 bidirectional=True,
         #                 dropout=0.1,
@@ -340,3 +348,4 @@ class TDSConvCTCModule(pl.LightningModule):
             optimizer_config=self.hparams.optimizer,
             lr_scheduler_config=self.hparams.lr_scheduler,
         )
+
