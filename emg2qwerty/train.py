@@ -53,6 +53,11 @@ def main(config: DictConfig):
     def _build_transform(configs: Sequence[DictConfig]) -> Transform[Any, Any]:
         return transforms.Compose([instantiate(cfg) for cfg in configs])
 
+    # Time stretch is only set up for the baseline model
+    uses_ts = any(t._target_.endswith("TimeStretch") for t in config.transforms.train)
+    if uses_ts and config.module.get("encoder") != "tds":
+        raise ValueError("TimeStretch only runs with the baseline model (model=tds_conv_baseline)")
+
     # Instantiate LightningModule
     log.info(f"Instantiating LightningModule {config.module}")
     module = instantiate(

@@ -277,41 +277,21 @@ class SpecAugment:
 
 @dataclass
 class TimeStretch:
-    """Randomly stretches or compresses a spectrogram along its time axis to
-    simulate variation in typing speed. Only the time axis is resampled
-    (linear interpolation), so the frequency content of each frame is
-    unchanged. A new rate is drawn uniformly from ``rate_range`` on every call.
-    rate > 1 lengthens the window (slower typing), rate < 1 shortens it
-    (faster typing). Labels are unaffected.
-
-    Input/output shape: (T, ..., freq). Apply after ``LogSpectrogram`` and
-    before ``SpecAugment``, on the training set only.
-
-    Args:
-        rate_range (tuple): (min, max) stretch factor. (default: (0.8, 1.2))
-        p (float): Probability of applying the stretch. (default: 1.0)
-    """
-
+    # Time stretch: speeds up / slows down the spectrogram to mimic different
+    # typing speeds. Only the time axis gets resampled so the frequencies stay
+    # the same. rate > 1 = slower typing, rate < 1 = faster. Train only.
     rate_range: Sequence[float] = (0.8, 1.2)
-    p: float = 1.0
-
-    def __post_init__(self) -> None:
-        low, high = self.rate_range
-        assert 0 < low <= high
 
     def __call__(self, specgram: torch.Tensor) -> torch.Tensor:
-        if np.random.rand() >= self.p:
-            return specgram
         rate = np.random.uniform(*self.rate_range)
         T = specgram.shape[0]
-        new_T = max(1, int(round(T * rate)))
+        new_T = max(1, round(T * rate))
         if new_T == T:
             return specgram
 
-        # (T, ...) -> (1, prod(...), T) for 1D interpolation over time
-        rest = specgram.shape[1:]
-        x = specgram.reshape(T, -1).transpose(0, 1).unsqueeze(0)
+        # interpolate needs (batch, channels, time)
+        x = specgram.reshape(T, -1).T.unsqueeze(0)
         x = torch.nn.functional.interpolate(
             x, size=new_T, mode="linear", align_corners=True
         )
-        return x.squeeze(0).transpose(0, 1).reshape(new_T, *rest)
+        return x.squeeze(0).T.reshape(new_T, *specgram.shape[1:])
