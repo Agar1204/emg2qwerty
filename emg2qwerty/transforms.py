@@ -407,3 +407,25 @@ class SpecAugment:
 
         # (..., C, freq, T) -> (T, ..., C, freq)
         return x.movedim(-1, 0)
+
+
+@dataclass
+class TimeStretch:
+    # Time stretch: speeds up / slows down the spectrogram to mimic different
+    # typing speeds. Only the time axis gets resampled so the frequencies stay
+    # the same. rate > 1 = slower typing, rate < 1 = faster. Train only.
+    rate_range: Sequence[float] = (0.8, 1.2)
+
+    def __call__(self, specgram: torch.Tensor) -> torch.Tensor:
+        rate = np.random.uniform(*self.rate_range)
+        T = specgram.shape[0]
+        new_T = max(1, round(T * rate))
+        if new_T == T:
+            return specgram
+
+        # interpolate needs (batch, channels, time)
+        x = specgram.reshape(T, -1).T.unsqueeze(0)
+        x = torch.nn.functional.interpolate(
+            x, size=new_T, mode="linear", align_corners=True
+        )
+        return x.squeeze(0).T.reshape(new_T, *specgram.shape[1:])

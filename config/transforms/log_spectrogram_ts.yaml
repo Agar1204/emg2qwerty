@@ -1,0 +1,19 @@
+# @package _global_
+# Baseline transforms + time stretch (train only)
+defaults:
+  - log_spectrogram_baseline
+  - _self_
+
+time_stretch:
+  _target_: emg2qwerty.transforms.TimeStretch
+  rate_range: [0.6, 1.4]
+
+transforms:
+  train:
+    - ${to_tensor}
+    - ${temporal_jitter}
+    - ${downsample}
+    - ${band_rotation}
+    - ${logspec}
+    - ${time_stretch}
+    - ${specaug}

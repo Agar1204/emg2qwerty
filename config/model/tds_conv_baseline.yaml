@@ -1,0 +1,12 @@
+# @package _global_
+# Original baseline: TDS conv encoder on 2kHz EMG
+defaults:
+  - tds_conv_ctc
+  - _self_
+
+module:
+  encoder: tds
+  in_features: 528  # (64 // 2 + 1) * 16
+
+datamodule:
+  padding: [1800, 200]

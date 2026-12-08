@@ -155,6 +155,7 @@ class TDSConvCTCModule(pl.LightningModule):
         optimizer: DictConfig,
         lr_scheduler: DictConfig,
         decoder: DictConfig,
+        encoder: str = "gru",
     ) -> None:
         super().__init__()
         self.save_hyperparameters()
@@ -185,33 +186,45 @@ class TDSConvCTCModule(pl.LightningModule):
         #                 chunk_context_size=125
         #             )
         # encoder_out = encoder_type.output_size
-
-        # 3. GRUEncoder (Part A best recurrent; Part C GRU ablation)
-        encoder_type = GRUEncoder(
-                        num_features=num_features,
-                        hidden_size=288, # needs to be a multiple of 16 and larger than 256 to match the number of parameters in LSTM
-                        num_layers=3,
-                        bidirectional=True,
-                        dropout=0.1,
-                        chunk_size=500,
-                        chunk_context_size=125
-                    )
-        encoder_out = encoder_type.output_size
-
-        # # 4. HybridConvLSTMEncoder
-        # encoder_type = HybridConvLSTMEncoder(
-        #                 num_features=num_features,
-        #                 block_channels=[24,24], #design choice to explain in writeup
-        #                 kernel_width=32, #design choice to explain in writeup
-        #                 hidden_size=192, # Part C param match (main's commented size was 208). Multiple of 16.
-        #                 num_layers=2,
-        #                 bidirectional=True,
-        #                 dropout=0.1,
-        #                 chunk_size=500,
-        #                 chunk_context_size=125
-        #             )
-        # encoder_out = encoder_type.output_size
-
+        
+        # "tds" = baseline, "gru" = GRU (set in the model config)
+        if encoder == "tds":
+            encoder_type = TDSConvEncoder(
+                num_features=num_features,
+                block_channels=block_channels,
+                kernel_width=kernel_width,
+            )
+            encoder_out = num_features
+        elif encoder == "gru":
+            # 3. GRUEncoder
+            encoder_type = GRUEncoder(
+                num_features=num_features,
+                hidden_size=288, # needs to be a multiple of 16 and larger than 256 to match the number of parameters in LSTM
+                num_layers=3,
+                bidirectional=True,
+                dropout=0.1,
+                chunk_size=500,
+                chunk_context_size=125
+            )
+            encoder_out = encoder_type.output_size
+        else:
+            raise ValueError(f"Unknown encoder: {encoder}")
+        
+        
+        # 4. HybridConvLSTMEncoder
+        #encoder_type = HybridConvLSTMEncoder(
+        #                num_features=num_features,
+        #                block_channels=[24,24], #design choice to explain in writeup
+        #                kernel_width=32, #design choice to explain in writeup
+        #                hidden_size=208, #needs to be a multiple of 16. smaller than 256 to keep the number of parameters similar to other encoders
+        #                num_layers=2,
+        #                bidirectional=True,
+        #                dropout=0.1,
+        #                chunk_size=500,
+        #                chunk_context_size=125
+        #            )
+        #encoder_out = encoder_type.output_size
+        
         # 5. HybridConvGRUEncoder
         # encoder_type = HybridConvGRUEncoder(
         #                 num_features=num_features,
