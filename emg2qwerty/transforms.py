@@ -155,13 +155,55 @@ class TemporalAlignmentJitter:
 
 
 @dataclass
+class EMGDownsample:
+    """Downsample raw EMG along time.
+
+    ``factor: 2`` takes 2 kHz EMG to 1 kHz. ``subsample`` keeps every
+    ``factor``-th sample. ``filtered`` low-pass resamples with torchaudio
+    to limit aliasing.
+
+    Args:
+        factor (int): Integer downsample factor. ``1`` is a no-op.
+            (default: ``1``)
+        method (str): ``"subsample"`` or ``"filtered"``. (default: ``"filtered"``)
+    """
+
+    factor: int = 1
+    method: str = "filtered"
+
+    def __post_init__(self):
+        assert self.factor >= 1
+        assert self.method in ["filtered", "subsample"]
+
+    def __call__(self, tensor: torch.Tensor) -> torch.Tensor:
+        if self.factor == 1:
+            return tensor
+
+        if self.method == "subsample":
+            return tensor[::self.factor]
+
+        # Input shape: (T, ..., C)
+        # Move time to the final dimension for torchaudio.
+        x = tensor.movedim(0, -1)
+
+        resampler = torchaudio.transforms.Resample(
+            orig_freq=2000,
+            new_freq=2000 // self.factor,
+        )
+
+        x = resampler(x)
+        return x.movedim(-1, 0)
+
+
+@dataclass
 class ChannelAblation:
     """Zeroes out (ablates) electrode channels not in ``keep_channels``.
 
     Operates on the raw EMG tensor of shape (T, 2, 16) -- i.e. after
     ``ToTensor`` and before ``LogSpectrogram`` -- and preserves the input
     shape so downstream modules (e.g. ``TDSConvCTCModule`` with
-    ``in_features=528``) work unchanged: dropped channels become a constant
+    ``in_features=272`` on the downsample pipeline, or ``528`` on the
+    commented Part C pipeline) work unchanged: dropped channels become a constant
     zero signal (a constant ``log10(1e-6)`` after ``LogSpectrogram``)
     instead of being removed.
 

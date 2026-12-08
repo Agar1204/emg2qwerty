@@ -1,4 +1,8 @@
 # @package _global_
+# Active pipeline is the downsample pipeline (2 kHz -> 1 kHz, n_fft 32).
+# Diya's Part C pipeline is commented at the bottom of this file. It does
+# not downsample and uses n_fft 64. Switch to it only together with
+# in_features: 528 in config/model/tds_conv_ctc.yaml.
 to_tensor:
   _target_: emg2qwerty.transforms.ToTensor
   fields: [emg_left, emg_right]
@@ -13,28 +17,34 @@ temporal_jitter:
   _target_: emg2qwerty.transforms.TemporalAlignmentJitter
   max_offset: 120  # Max 60ms jitter for 2kHz EMG
 
+downsample:
+  _target_: emg2qwerty.transforms.EMGDownsample
+  factor: 2 #Factor to downsample by. 2 = 1kHz EMG
+  method: subsample #filtered/subsample. Subsample subsamples the data.
+  #Filtered tries to prevent anti aliasing by performing a low pass filter.
+
+# Defined so Part C can be turned back on, but not used by the active
+# transforms list below. keep_channels: null and p: 0 are no-ops.
 channel_ablation:
   _target_: emg2qwerty.transforms.ChannelAblation
   # null = keep all 16 channels (no-op, original baseline behaviour).
   # Override from the CLI, e.g.:
   #   channel_ablation.keep_channels=[0,2,4,6,8,10,12,14]
-  # Applied identically to train/val/test below (test aliases val), so the
-  # same electrodes are dropped at train and evaluation time. Runs after
-  # band_rotation (see ChannelAblation docstring) and before logspec.
+  # Applied identically to train/val/test when that pipeline is active.
+  # Runs after band_rotation and before logspec.
   keep_channels: null
 
 random_channel_dropout:
   _target_: emg2qwerty.transforms.RandomChannelDropout
-  # Train-only spatial regularization. Default p=0 is a no-op (Part C
-  # ablation sweeps leave this alone). For Part 2, override:
-  #   random_channel_dropout.p=0.1
+  # Train-only spatial regularization. Default p=0 is a no-op.
+  # Part 2 override: random_channel_dropout.p=0.1
   # Val/test omit this transform so evaluation stays deterministic.
   p: 0.0
 
 logspec:
   _target_: emg2qwerty.transforms.LogSpectrogram
-  n_fft: 64
-  hop_length: 16  # Downsamples from 2kHz to 125Hz
+  n_fft: 32
+  hop_length: 8  # With EMGDownsample factor 2, this is 125Hz from 1kHz EMG
 
 specaug:
   _target_: emg2qwerty.transforms.SpecAugment
@@ -46,16 +56,43 @@ specaug:
 transforms:
   train:
     - ${to_tensor}
-    - ${band_rotation}
     - ${temporal_jitter}
-    - ${channel_ablation}
-    - ${random_channel_dropout}
+    - ${downsample}
+    - ${band_rotation}
     - ${logspec}
     - ${specaug}
 
   val:
     - ${to_tensor}
-    - ${channel_ablation}
+    - ${downsample}
     - ${logspec}
 
   test: ${transforms.val}
+
+# Part C pipeline (Diya), commented out so the downsample pipeline stays active.
+# To use it:
+#   1. Comment out the active logspec n_fft/hop_length and the transforms lists above.
+#   2. Uncomment the block below.
+#   3. Set in_features: 528 in config/model/tds_conv_ctc.yaml.
+# This is the pipeline used for the Part C TDS/GRU logs: no EMGDownsample,
+# n_fft 64, hop_length 16, channel ablation on train and val/test, dropout train-only.
+#
+# logspec:
+#   _target_: emg2qwerty.transforms.LogSpectrogram
+#   n_fft: 64
+#   hop_length: 16  # Downsamples from 2kHz to 125Hz
+#
+# transforms:
+#   train:
+#     - ${to_tensor}
+#     - ${band_rotation}
+#     - ${temporal_jitter}
+#     - ${channel_ablation}
+#     - ${random_channel_dropout}
+#     - ${logspec}
+#     - ${specaug}
+#   val:
+#     - ${to_tensor}
+#     - ${channel_ablation}
+#     - ${logspec}
+#   test: ${transforms.val}
