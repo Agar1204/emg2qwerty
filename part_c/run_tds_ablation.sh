@@ -14,19 +14,22 @@
 # greedy CTC decoding. A val/CER + test/CER summary is written to
 # logs/ablation_tds_summary.tsv and printed at the end.
 #
-# Usage:
-#   ./run_tds_ablation.sh 2>&1 | tee part_c_tds_ablation_130.txt
-#   ./run_tds_ablation.sh --skip-16
-#   SKIP_16CH=1 ./run_tds_ablation.sh
-#   DISABLE_BAND_ROTATION=0 ./run_tds_ablation.sh   # keep RandomBandRotation
+# Usage (from the repo root):
+#   ./part_c/run_tds_ablation.sh 2>&1 | tee part_c/part_c_tds_ablation_130.txt
+#   ./part_c/run_tds_ablation.sh --skip-16
+#   SKIP_16CH=1 ./part_c/run_tds_ablation.sh
+#   DISABLE_BAND_ROTATION=0 ./part_c/run_tds_ablation.sh   # keep RandomBandRotation
 #
 # RandomChannelDropout stays at p=0 (no-op) for this sweep. Part 2 enables
 # it separately with random_channel_dropout.p=0.1.
 #
-# Run from the repo root on a GPU machine, inside your .venv / conda env.
+# Run on a GPU machine, inside your .venv / conda env. This script cds to
+# the repo root, so the paths below still resolve after it lives in part_c/.
 # Delete existing logs/ablation_tds_*ch dirs before a clean re-run.
 
 set -euo pipefail
+
+cd "$(dirname "$0")/.."
 
 SKIP_16CH="${SKIP_16CH:-0}"
 DISABLE_BAND_ROTATION="${DISABLE_BAND_ROTATION:-1}"
@@ -35,7 +38,7 @@ MAX_EPOCHS="${MAX_EPOCHS:-130}"
 usage() {
     echo "Usage: $0 [--skip-16|--skip-baseline]"
     echo "  Pipe the full sweep log with:"
-    echo "    ./run_tds_ablation.sh 2>&1 | tee part_c_tds_ablation_130.txt"
+    echo "    ./part_c/run_tds_ablation.sh 2>&1 | tee part_c/part_c_tds_ablation_130.txt"
 }
 
 for arg in "$@"; do

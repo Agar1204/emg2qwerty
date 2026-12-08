@@ -19,22 +19,25 @@
 # evaluated (no dropout) under the 16/8/4/2 masks. Summary:
 # logs/dropout_gru_summary.tsv
 #
-# Usage:
-#   ./run_gru_ablation.sh 2>&1 | tee part_c_gru_ablation_130.txt
-#   ./run_gru_ablation.sh --skip-16
-#   ./run_gru_ablation.sh --skip-dropout
-#   ./run_gru_ablation.sh --dropout-only
-#   SKIP_16CH=1 ./run_gru_ablation.sh
-#   DISABLE_BAND_ROTATION=0 ./run_gru_ablation.sh   # keep RandomBandRotation
+# Usage (from the repo root):
+#   ./part_c/run_gru_ablation.sh 2>&1 | tee part_c/part_c_gru_ablation_130.txt
+#   ./part_c/run_gru_ablation.sh --skip-16
+#   ./part_c/run_gru_ablation.sh --skip-dropout
+#   ./part_c/run_gru_ablation.sh --dropout-only
+#   SKIP_16CH=1 ./part_c/run_gru_ablation.sh
+#   DISABLE_BAND_ROTATION=0 ./part_c/run_gru_ablation.sh   # keep RandomBandRotation
 #
 # The ablation itself keeps RandomChannelDropout at p=0. Part 2 is the
 # only stage that sets p=0.1, and only on the training pass.
 #
-# Run from the repo root on a GPU machine, inside your .venv / conda env.
+# Run on a GPU machine, inside your .venv / conda env. This script cds to
+# the repo root, so the paths below still resolve after it lives in part_c/.
 # Logs go to logs/ablation_gru_*, separate from the TDS sweep.
 # Delete existing logs/ablation_gru_*ch dirs before a clean re-run.
 
 set -euo pipefail
+
+cd "$(dirname "$0")/.."
 
 SKIP_16CH="${SKIP_16CH:-0}"
 SKIP_DROPOUT="${SKIP_DROPOUT:-0}"
@@ -46,7 +49,7 @@ DROPOUT_P="${DROPOUT_P:-0.1}"
 usage() {
     echo "Usage: $0 [--skip-16|--skip-baseline] [--skip-dropout] [--dropout-only]"
     echo "  Pipe the full sweep log with:"
-    echo "    ./run_gru_ablation.sh 2>&1 | tee part_c_gru_ablation_130.txt"
+    echo "    ./part_c/run_gru_ablation.sh 2>&1 | tee part_c/part_c_gru_ablation_130.txt"
 }
 
 for arg in "$@"; do

@@ -2,11 +2,11 @@
 
 Run directly::
 
-    python test_channel_ablation.py
+    python part_c/test_channel_ablation.py
 
 or under pytest::
 
-    pytest test_channel_ablation.py
+    pytest part_c/test_channel_ablation.py
 
 For 16 / 8 / 4 / 2 kept channels this verifies that:
   * the output shape stays (T, 2, 16), so ``TDSConvCTCModule``
@@ -17,7 +17,12 @@ For 16 / 8 / 4 / 2 kept channels this verifies that:
   * ``keep_channels=None`` is a no-op.
 """
 
+import sys
+from pathlib import Path
+
 import torch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from emg2qwerty.transforms import ChannelAblation
 

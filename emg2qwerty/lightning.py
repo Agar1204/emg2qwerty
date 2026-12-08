@@ -178,7 +178,7 @@ class TDSConvCTCModule(pl.LightningModule):
         # 2. LSTMEncoder
         # encoder_type = LSTMEncoder(
         #                 num_features=num_features,
-        #                 hidden_size=240, #to match the number of parameters in TDSConvEncoder
+        #                 hidden_size=240, # Part C param match. main's commented size was 256.
         #                 num_layers=3,
         #                 bidirectional=True,
         #                 dropout=0.1,
@@ -230,7 +230,7 @@ class TDSConvCTCModule(pl.LightningModule):
         #                 num_features=num_features,
         #                 block_channels=[24,24], #design choice to explain in writeup
         #                 kernel_width=32, #design choice to explain in writeup
-        #                 hidden_size=240, #GRU has fewer parameters than LSTM becuase GRU has less gates (change from 256 to 240)
+        #                 hidden_size=240, # Part C param match. main's commented size was 256.
         #                 num_layers=2,
         #                 bidirectional=True,
         #                 dropout=0.1,
