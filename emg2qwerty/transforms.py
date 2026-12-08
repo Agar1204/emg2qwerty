@@ -153,36 +153,128 @@ class TemporalAlignmentJitter:
 
         return torch.stack([left, right], dim=self.stack_dim)
 
-@dataclass
-class EMGDownsample:
-    factor: int = 1
-    method: str = "filtered"
 
-    def __post_init__(self):
-        assert self.factor >= 1
-        assert self.method in ["filtered", "subsample"]
+@dataclass
+class ChannelAblation:
+    """Zeroes out (ablates) electrode channels not in ``keep_channels``.
+
+    Operates on the raw EMG tensor of shape (T, 2, 16) -- i.e. after
+    ``ToTensor`` and before ``LogSpectrogram`` -- and preserves the input
+    shape so downstream modules (e.g. ``TDSConvCTCModule`` with
+    ``in_features=528``) work unchanged: dropped channels become a constant
+    zero signal (a constant ``log10(1e-6)`` after ``LogSpectrogram``)
+    instead of being removed.
+
+    Ordering vs ``RandomBandRotation``: this transform must run *after*
+    any channel-roll augmentation. If it ran before ``RandomBandRotation``,
+    the roll would shift kept channels into masked indices (and zeros into
+    kept indices), so the masked indices would no longer be zero. Placed
+    after rotation, the indices in ``keep_channels`` are exactly the ones
+    that survive. Note, however, that rotation *before* ablation can roll
+    a neighbouring (nominally dropped) channel into a kept index; for a
+    strict physical-electrode ablation, disable ``RandomBandRotation``
+    for ablated runs (e.g. ``band_rotation.transform.offsets=[0]``).
+
+    Args:
+        keep_channels (list or None): Electrode channel indices (along the
+            last axis) to keep. All other channels are set to 0.0. If
+            ``None``, all channels are kept and this is a no-op.
+            (default: ``None``)
+        channel_dim (int): The electrode channel dimension. (default: -1)
+    """
+
+    keep_channels: Sequence[int] | None = None
+    channel_dim: int = -1
+
+    def __post_init__(self) -> None:
+        if self.keep_channels is None:
+            return
+        keep = tuple(int(channel) for channel in self.keep_channels)
+        if len(keep) == 0:
+            raise ValueError("keep_channels must be non-empty or None")
+        if len(set(keep)) != len(keep):
+            raise ValueError(f"keep_channels has duplicates: {keep}")
+        if any(channel < 0 for channel in keep):
+            raise ValueError(f"keep_channels must be >= 0, got: {keep}")
+        # Normalise (e.g. Hydra ListConfig / list) to a plain tuple.
+        self.keep_channels = keep
 
     def __call__(self, tensor: torch.Tensor) -> torch.Tensor:
-        if self.factor == 1:
+        if self.keep_channels is None:
             return tensor
 
-        if self.method == "subsample":
-            return tensor[::self.factor]
-
-        # Input shape: (T, ..., C)
-        # Move time to the final dimension for torchaudio.
-        x = tensor.movedim(0, -1)
-
-        resampler = (
-            torchaudio.transforms.Resample(  #torchaudio.functional.resample(
-                #x,
-                orig_freq=2000,
-                new_freq=2000 // self.factor,
+        channel_dim = self.channel_dim
+        if channel_dim < 0:
+            channel_dim += tensor.ndim
+        num_channels = tensor.shape[channel_dim]
+        if max(self.keep_channels) >= num_channels:
+            raise ValueError(
+                f"keep_channels {self.keep_channels} out of range for "
+                f"tensor with {num_channels} channels on dim "
+                f"{self.channel_dim}"
             )
+
+        mask = torch.zeros(
+            num_channels, dtype=tensor.dtype, device=tensor.device
         )
-        
-        x = resampler(x)
-        return x.movedim(-1, 0) 
+        mask[list(self.keep_channels)] = 1.0
+        mask_shape = [1] * tensor.ndim
+        mask_shape[channel_dim] = num_channels
+        # Multiplication (not in-place) so the caller's tensor is untouched.
+        return tensor * mask.reshape(mask_shape)
+
+
+@dataclass
+class RandomChannelDropout:
+    """Stochastic electrode dropout for spatial regularization.
+
+    Operates on the raw EMG tensor of shape (T, 2, 16) -- i.e. after
+    ``ToTensor`` / ``ChannelAblation`` and before ``LogSpectrogram`` --
+    and preserves the input shape. Each electrode index along
+    ``channel_dim`` is zeroed independently with probability ``p``
+    (same mask applied to both wrist bands). No inverted-dropout
+    rescaling is applied, so dropped channels match the zero-mask
+    semantics of ``ChannelAblation``.
+
+    Wire this into the *train* transform pipeline only. Val/test should
+    omit it so evaluation sees a deterministic channel set. Default
+    ``p=0`` is a no-op so Part C ablation sweeps are unaffected unless
+    you override e.g. ``random_channel_dropout.p=0.1``.
+
+    Args:
+        p (float): Per-channel drop probability in ``[0, 1)``.
+            (default: ``0.0``, no-op)
+        channel_dim (int): The electrode channel dimension. (default: -1)
+    """
+
+    p: float = 0.0
+    channel_dim: int = -1
+
+    def __post_init__(self) -> None:
+        if not (0.0 <= float(self.p) < 1.0):
+            raise ValueError(f"p must be in [0, 1), got: {self.p}")
+        self.p = float(self.p)
+
+    def __call__(self, tensor: torch.Tensor) -> torch.Tensor:
+        if self.p <= 0.0:
+            return tensor
+
+        channel_dim = self.channel_dim
+        if channel_dim < 0:
+            channel_dim += tensor.ndim
+        num_channels = tensor.shape[channel_dim]
+
+        # One Bernoulli decision per electrode index, shared across bands.
+        keep = torch.rand(num_channels, device=tensor.device) >= self.p
+        if not bool(keep.any()):
+            # Avoid wiping the entire input on an unlucky draw.
+            keep[int(torch.randint(num_channels, (1,)).item())] = True
+
+        mask_shape = [1] * tensor.ndim
+        mask_shape[channel_dim] = num_channels
+        mask = keep.to(dtype=tensor.dtype).reshape(mask_shape)
+        return tensor * mask
+
 
 @dataclass
 class LogSpectrogram:
